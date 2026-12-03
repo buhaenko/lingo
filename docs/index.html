@@ -294,6 +294,9 @@
   .consent button { font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 8px; border: 0; cursor: pointer; }
   .consent .yes { background: var(--btn); color: #fff; }
   .consent .no { background: rgba(127,127,127,.14); color: inherit; }
+  .req { display: flex; align-items: flex-start; line-height: 1.45; gap: 8px; margin: 14px 0 0; font-size: 13.5px; color: var(--muted); }
+  .req b { color: var(--ink); font-weight: 600; }
+  .req svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
 </style>
 <!-- Google Analytics, anonymous: no ad signals, no Google signals; cookies only after "Allow" -->
 <script>
@@ -328,6 +331,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l2.4 1.9 3-.3 1 2.9 2.6 1.6-.6 3 1.4 2.7-2.2 2.1-.2 3-3 .7-1.8 2.4-2.8-1.1-2.8 1.1-1.8-2.4-3-.7-.2-3L1.4 13l1.4-2.7-.6-3 2.6-1.6 1-2.9 3 .3z" fill="currentColor"/><path d="M7.6 12.2l3 3 5.8-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span><b>Signed &amp; notarized by Apple</b><small>Apple Developer ID · checked by Apple for malware, every release</small></span>
     </a>
+    <p class="req"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 14h5M8 11.5V14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>Runs on <b>macOS Tahoe 26</b>, <b>Sequoia 15</b> and <b>Sonoma 14</b> · Apple silicon and Intel</span></p>
     <p class="plain">Free. No ads, no account, nothing to pay later. Nothing you type leaves your Mac.</p>
     <div class="notmac" id="notmac">Lingo is a Mac app. Open this page on your Mac to install it.</div>
   </div>
@@ -380,7 +384,7 @@
   <details><summary>What it can access, and why</summary>
     <ul><li><strong>Nothing</strong>, if you switch with ⌃⌥ (the default), ⌃ or ⌥. Those are ordinary system shortcuts.</li><li><strong>Accessibility</strong>, only if you choose fn in Settings. macOS lets an app catch fn + a letter only with this permission, so the letter switches the layout instead of being typed. Lingo only reacts to your chosen letters and doesn’t record or store anything you type.</li></ul>
     <p>If you pick fn, macOS asks you first. Lingo is already in the list, you just flip the switch. You can turn it off any time in System Settings → Privacy &amp; Security.</p></details>
-  <details><summary>Does it send my data anywhere?</summary><p>No. Lingo never sends what you type anywhere. Once a day it checks for a new version (you can turn it off in Settings). Once a day it also sends an anonymous usage ping: the app and macOS version, the languages you set up and your shortcut setting. No ID of any kind and nothing you type; the server keeps no IP addresses. Turn it off in Settings → Share anonymous usage stats. No accounts, no ads, no tracking. This website counts visits with Cloudflare Web Analytics (no cookies) and Google Analytics without ad or Google signals; Google Analytics sets a cookie only if you click Allow.</p></details>
+  <details><summary>Does it send my data anywhere?</summary><p>No. Lingo never sends what you type anywhere. Once a day it checks for a new version (you can turn it off in Settings). It also sends anonymous usage stats: the app and macOS version, the languages you set up, your settings and which features you use (a switch of keyboard language, for example), with a random ID the app makes once, which says nothing about you or your Mac. Never anything you type; the server keeps no IP addresses and passes the numbers on to Google Analytics without them. Turn it off in Settings → Share anonymous usage stats. No accounts, no ads, no tracking. This website counts visits with Cloudflare Web Analytics (no cookies) and Google Analytics without ad or Google signals; Google Analytics sets a cookie only if you click Allow.</p></details>
   <details><summary>How do I check the download?</summary>
     <p>Compare the SHA-256 of the file with the one published on the release page:</p>
     <p><code>shasum -a 256 ~/Downloads/Lingo.dmg</code><br><code data-v="sha">published with each release</code></p></details>
