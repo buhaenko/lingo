@@ -286,7 +286,26 @@
   .trust b { display: block; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
   .trust small { display: block; margin-top: 2px; font-size: 12.5px; opacity: .72; }
   @media (max-width: 520px) { .trust small { font-size: 11.5px; } }
+  .consent { position: fixed; left: 16px; bottom: 16px; z-index: 50; max-width: 340px; padding: 14px 16px; border-radius: 14px;
+             background: color-mix(in srgb, var(--bg) 94%, var(--ink)); color: var(--ink); border: 1px solid rgba(127,127,127,.25); box-shadow: 0 10px 30px rgba(0,0,0,.18);
+             font-size: 13px; line-height: 1.45; }
+  .consent p { margin: 0 0 10px; }
+  .consent div { display: flex; gap: 8px; }
+  .consent button { font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 8px; border: 0; cursor: pointer; }
+  .consent .yes { background: var(--btn); color: #fff; }
+  .consent .no { background: rgba(127,127,127,.14); color: inherit; }
 </style>
+<!-- Google Analytics, anonymous: no ad signals, no Google signals; cookies only after "Allow" -->
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  const choice = localStorage.getItem('analytics');
+  gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+                               analytics_storage: choice === 'yes' ? 'granted' : 'denied' });
+  gtag('js', new Date());
+  gtag('config', 'G-FWXR746PM1', { allow_google_signals: false, allow_ad_personalization_signals: false });
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-FWXR746PM1"></script>
 </head>
 <body>
 <div class="menubar" aria-hidden="true">
@@ -361,7 +380,7 @@
   <details><summary>What it can access, and why</summary>
     <ul><li><strong>Nothing</strong>, if you switch with ⌃⌥ (the default), ⌃ or ⌥. Those are ordinary system shortcuts.</li><li><strong>Accessibility</strong>, only if you choose fn in Settings. macOS lets an app catch fn + a letter only with this permission, so the letter switches the layout instead of being typed. Lingo only reacts to your chosen letters and doesn’t record or store anything you type.</li></ul>
     <p>If you pick fn, macOS asks you first. Lingo is already in the list, you just flip the switch. You can turn it off any time in System Settings → Privacy &amp; Security.</p></details>
-  <details><summary>Does it send my data anywhere?</summary><p>No. Lingo never sends what you type anywhere. Once a day it checks for a new version (you can turn it off in Settings). Once a day it also sends an anonymous usage ping: the app and macOS version, the languages you set up and your shortcut setting. No ID of any kind and nothing you type; the server keeps no IP addresses. Turn it off in Settings → Share anonymous usage stats. No accounts, no ads, no tracking. This website counts visits anonymously with Cloudflare Web Analytics — no cookies, nothing that identifies you.</p></details>
+  <details><summary>Does it send my data anywhere?</summary><p>No. Lingo never sends what you type anywhere. Once a day it checks for a new version (you can turn it off in Settings). Once a day it also sends an anonymous usage ping: the app and macOS version, the languages you set up and your shortcut setting. No ID of any kind and nothing you type; the server keeps no IP addresses. Turn it off in Settings → Share anonymous usage stats. No accounts, no ads, no tracking. This website counts visits with Cloudflare Web Analytics (no cookies) and Google Analytics without ad or Google signals; Google Analytics sets a cookie only if you click Allow.</p></details>
   <details><summary>How do I check the download?</summary>
     <p>Compare the SHA-256 of the file with the one published on the release page:</p>
     <p><code>shasum -a 256 ~/Downloads/Lingo.dmg</code><br><code data-v="sha">published with each release</code></p></details>
@@ -443,6 +462,31 @@
 <script>
   // the Apple badge opens "Is it safe?"
   document.querySelector('.trust')?.addEventListener('click', e => { const d = document.getElementById('safe'); if (d?.showModal) { e.preventDefault(); d.showModal(); } });
+</script>
+<div class="consent" id="consent" hidden role="dialog" aria-label="Analytics">
+  <p>Allow anonymous analytics? It shows which pages help people find Lingo. No ads, nothing that identifies you.</p>
+  <div><button class="yes" data-c="yes">Allow</button><button class="no" data-c="no">No thanks</button></div>
+</div>
+<script>
+  // analytics: the consent card, and what people click
+  (() => {
+    const card = document.getElementById('consent');
+    if (!localStorage.getItem('analytics')) card.hidden = false;
+    card.querySelectorAll('button').forEach(b => b.onclick = () => {
+      localStorage.setItem('analytics', b.dataset.c);
+      gtag('consent', 'update', { analytics_storage: b.dataset.c === 'yes' ? 'granted' : 'denied' });
+      card.hidden = true;
+    });
+    const track = (sel, name, params = {}) => document.querySelectorAll(sel).forEach(el =>
+      el.addEventListener('click', () => gtag('event', name, { ...params, ...(el.dataset.t ? { theme: el.dataset.t } : {}) })));
+    track('#dl', 'download_click', { app: 'Lingo' });
+    track('#howtoBtn', 'howto_open');
+    track('.trust', 'apple_badge_click');
+    track('[data-t]', 'theme_change');
+    track('#scanBtn', 'demo_scan');
+    track('#safeBtn', 'safe_open');
+    document.querySelectorAll('a[href*="getlensy"]').forEach(a => a.addEventListener('click', () => gtag('event', 'other_app_click', { to: a.hostname })));
+  })();
 </script>
 </body>
 </html>
