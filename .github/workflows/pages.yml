@@ -1,0 +1,62 @@
+name: Site
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'scripts/stamp-site.py', '.github/workflows/pages.yml']
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Site offline?
+        # repository variable SITE_OFFLINE=1 serves a "back soon" page instead of the site
+        if: vars.SITE_OFFLINE == '1'
+        run: rm -rf docs && cp -R offline docs
+      - name: Stamp the latest release into the page
+        if: vars.SITE_OFFLINE != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # right after a release, GitHub can still report the previous one as latest for a few seconds
+          # a push to main that is also being released (tag on the same commit) waits for that release too,
+          # so it doesn't overwrite the release's deploy with the previous version
+          want=""
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then want="$GITHUB_REF_NAME"; limit=24
+          else
+            want=$(git ls-remote --tags origin 'v*' | awk -v sha="$GITHUB_SHA" '$1 == sha { t = $2; sub("refs/tags/", "", t); sub(/\^\{\}$/, "", t); print t }' | tail -1)
+            limit=120
+          fi
+          if [ -n "$want" ]; then
+            for i in $(seq 1 $limit); do
+              [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" -q .tag_name)" = "$want" ] && break
+              sleep 5
+            done
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest.json"
+          python3 scripts/stamp-site.py docs/index.html "$RUNNER_TEMP/latest.json"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

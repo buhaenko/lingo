@@ -1,0 +1,83 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: read
+
+# Runs in the public repo (buhaenko/lingo); the code lives in the private buhaenko/lingo-src
+# and is checked out at the same tag with a read-only deploy key (secret SRC_DEPLOY_KEY).
+jobs:
+  check:
+    # a tag moved onto a new site commit must not rebuild a version that's already out
+    runs-on: ubuntu-latest
+    outputs:
+      exists: ${{ steps.r.outputs.exists }}
+    steps:
+      - id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "exists=$(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: check
+    if: needs.check.outputs.exists != 'true'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: buhaenko/lingo-src
+          ref: ${{ github.ref_name }}
+          ssh-key: ${{ secrets.SRC_DEPLOY_KEY }}
+      - name: Tests
+        run: scripts/test.sh
+      - name: Signing certificate
+        # Developer ID Application certificate (.p12, base64) → a throwaway keychain on the runner.
+        # Without these secrets the build is signed ad-hoc, as before.
+        env:
+          CERT_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+        run: |
+          [ -n "$CERT_P12" ] || { echo "no certificate: ad-hoc signing"; exit 0; }
+          kc="$RUNNER_TEMP/signing.keychain-db"; kcpass=$(uuidgen)
+          security create-keychain -p "$kcpass" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpass" "$kc"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpass" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          id=$(security find-identity -v -p codesigning "$kc" | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
+          [ -n "$id" ] || { echo "✗ no Developer ID Application identity in the certificate"; exit 1; }
+          echo "SIGN_ID=$id" >> "$GITHUB_ENV"
+          if [ -n "$NOTARY_KEY_P8" ]; then
+            echo "$NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+            echo "NOTARY_KEY=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+          fi
+      - name: Build
+        env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: scripts/build.sh "${GITHUB_REF_NAME#v}"
+      - name: Sign the update
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: swift scripts/sign-update.swift build/Lingo.zip > build/Lingo.zip.sig
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the release notes are the message of the tag in the private repo
+          notes=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")
+          gh release create "$GITHUB_REF_NAME" build/Lingo.dmg build/Lingo.zip build/Lingo.zip.sig build/SHA256SUMS.txt \
+            -R "$GITHUB_REPOSITORY" --verify-tag --title "Lingo ${GITHUB_REF_NAME#v}" --notes "$notes"
+
+  site:
+    needs: release
+    uses: ./.github/workflows/pages.yml
